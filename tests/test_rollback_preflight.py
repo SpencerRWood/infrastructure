@@ -2,10 +2,13 @@
 
 import copy
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
@@ -17,6 +20,38 @@ SPEC.loader.exec_module(PREFLIGHT)
 
 
 class RollbackCustodyTests(unittest.TestCase):
+    def setUp(self):
+        # Commit hooks export paths for the outer worktree. Follow the same
+        # isolation as the recovery and rollback fixtures before any Git call.
+        local_git_variables = subprocess.run(
+            ['git', 'rev-parse', '--local-env-vars'], check=True,
+            capture_output=True, text=True, timeout=10,
+        ).stdout.splitlines()
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in local_git_variables}
+        environment_patch = patch.dict(os.environ, environment, clear=True)
+        environment_patch.start()
+        self.addCleanup(environment_patch.stop)
+
+    def test_fixture_preserves_outer_repository_when_run_from_git_hook(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outer = self.target(directory)
+            index = outer / '.git/index'
+            before = index.read_bytes()
+            revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=outer)
+            result = subprocess.run(
+                [sys.executable, '-m', 'unittest',
+                 'test_rollback_preflight.RollbackCustodyTests.'
+                 'test_existing_approved_binding_passes_without_changing_custody'],
+                cwd=ROOT / 'tests', capture_output=True, text=True, timeout=30,
+                env=os.environ | {'GIT_DIR': str(outer / '.git'),
+                                  'GIT_WORK_TREE': str(outer),
+                                  'GIT_INDEX_FILE': str(index)},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(index.read_bytes(), before)
+            self.assertEqual(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=outer), revision)
+
     def target(self, directory, independent=False, binding=True):
         root = Path(directory)
         sources = ['ansible/roles/backups/defaults/main.yml', 'environments/dev.yml',
