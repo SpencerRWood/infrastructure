@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).parents[1]
 SPEC = importlib.util.spec_from_file_location("postgres_tls", ROOT / "scripts/postgres-tls.py")
@@ -113,9 +114,9 @@ class CertificateTests(unittest.TestCase):
                         try:
                             with context.wrap_socket(client, server_side=True) as connection:
                                 connection.recv(1)
-                        except (ssl.SSLError, ConnectionResetError):
-                            # Wrong-CA rejection may close TCP before the server
-                            # receives a TLS alert (notably on macOS).
+                        except (ssl.SSLError, ConnectionResetError, BrokenPipeError):
+                            # Certificate rejection or the credential-free probe
+                            # may close TCP while OpenSSL is still writing.
                             pass
             except Exception as error:
                 errors.append(error)
@@ -141,6 +142,26 @@ class CertificateTests(unittest.TestCase):
                 thread.join(timeout=6)
             self.assertFalse(thread.is_alive())
             self.assertEqual(errors, [])
+
+    def test_fixture_handles_tls_peer_disconnect_but_retains_unexpected_errors(self):
+        # Reproduce Linux/OpenSSL writing to a peer that has already closed.
+        # Inject only at the server TLS boundary; negotiation errors must remain
+        # visible, and the real probe above must still enforce certificate trust.
+        for error in (BrokenPipeError(32, "Broken pipe"),
+                      ConnectionResetError(104, "Connection reset"),
+                      TimeoutError("TLS handshake timed out")):
+            with self.subTest(error=type(error).__name__), mock.patch.object(
+                ssl.SSLContext, "wrap_socket", side_effect=error,
+            ):
+                port, thread, errors = self.serve_once()
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                        client.sendall(b"\0\0\0\x08\x04\xd2\x16/")
+                        self.assertEqual(client.recv(1), b"S")
+                finally:
+                    thread.join(timeout=6)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(errors, [error] if isinstance(error, TimeoutError) else [])
 
     def test_real_postgres_accepts_verified_tls_and_ordinary_existing_client(self):
         if any(not shutil.which(name) for name in ("initdb", "pg_ctl", "psql")):
