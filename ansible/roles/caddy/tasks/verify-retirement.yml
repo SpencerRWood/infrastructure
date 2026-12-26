@@ -1,0 +1,16 @@
+---
+- name: Verify both active development Caddy configurations exclude Open WebUI
+  ansible.builtin.command:
+    cmd: docker exec {{ item }} wget -qO- http://127.0.0.1:2019/config/
+  loop: ["{{ caddy_project_name }}-caddy-1", "{{ caddy_edge_container }}"]
+  register: caddy_live_config
+  changed_when: false
+  failed_when: >-
+    caddy_live_config.rc != 0 or
+    (caddy_live_config.stdout | from_json).apps.http.servers | length == 0 or
+    'openwebui' in caddy_live_config.stdout | lower
+  no_log: true
+  when:
+    - infrastructure_environment == 'dev'
+    - not ansible_check_mode
+  tags: [caddy]

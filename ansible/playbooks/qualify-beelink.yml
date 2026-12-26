@@ -1,0 +1,76 @@
+---
+- name: Qualify the Beelink recovery baseline before the full deployment
+  hosts: infrastructure_hosts
+  become: true
+  gather_facts: false
+  vars:
+    infrastructure_environment: dev
+    recovery_request: "{{ playbook_dir }}/../../.git/beelink-recovery"
+  vars_files:
+    - "{{ playbook_dir }}/../roles/host/defaults/main.yml"
+    - "{{ playbook_dir }}/../../environments/dev.yml"
+  tasks:
+    - name: Reconcile only the interrupted deployment before full apply
+      when:
+        - not ansible_check_mode
+        - recovery_request is file
+      block:
+        - name: Confirm this development host has the protected verification inputs before repair
+          ansible.builtin.command:
+            argv: [test, -s, "{{ item }}"]
+          loop:
+            - "{{ host_infrastructure_secrets_root }}/events-service-compose.env"
+            - "{{ host_infrastructure_secrets_root }}/overleaf-compose.env"
+          changed_when: false
+
+        - name: Check both Events writers against the immutable recovery image before touching Compose inputs
+          ansible.builtin.command:
+            cmd: >-
+              docker ps --no-trunc --filter label=com.docker.compose.project=infrastructure-dev-events-service
+              --filter label=com.docker.compose.service={{ item }} --filter health=healthy
+              --format {% raw %}'{{.Image}}'{% endraw %}
+          loop: [wood-broker, wood-notify]
+          register: recovery_writer
+          changed_when: false
+          failed_when: recovery_writer.rc != 0 or recovery_writer.stdout != events_service_image_ref
+
+        - name: Align the protected Events Compose inputs with the already running writers
+          ansible.builtin.include_role:
+            name: events_service
+            tasks_from: compose-inputs
+
+        - name: Install the TLS verifier from the recovery baseline
+          ansible.builtin.include_role:
+            name: overleaf
+            tasks_from: install-verifier
+
+        - name: Retire the stopped Open WebUI container and obsolete route
+          ansible.builtin.include_role:
+            name: caddy
+            tasks_from: retire-openwebui
+
+        - name: Reload the internal proxy even after a previously interrupted reload
+          ansible.builtin.include_role:
+            name: caddy
+            tasks_from: reload
+
+        - name: Verify both active Caddy configurations
+          ansible.builtin.include_role:
+            name: caddy
+            tasks_from: verify-retirement
+
+        - name: Require no remaining development Open WebUI containers
+          ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=infrastructure-dev-openwebui
+          changed_when: false
+          register: recovery_container
+          failed_when: recovery_container.rc != 0 or recovery_container.stdout | length > 0
+
+        - name: Require the complete release health suite before starting the normal play
+          ansible.builtin.script: "{{ playbook_dir }}/../../scripts/health-check-dev-remote.sh"
+          changed_when: false
+          no_log: true
+
+        - name: Record this attempt's healthy baseline before normal deployment starts
+          ansible.builtin.command:
+            argv: [mv, -T, --, "{{ recovery_request }}", "{{ recovery_request }}.qualified"]
+          changed_when: true

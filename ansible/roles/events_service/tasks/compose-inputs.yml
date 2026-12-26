@@ -1,0 +1,16 @@
+---
+- name: Deploy Events Service Compose inputs
+  ansible.builtin.copy:
+    content: |-
+      EVENTS_SERVICE_PROJECT_NAME={{ events_service_project_name }}
+      EVENTS_SERVICE_IMAGE_REF={{ events_service_image_ref }}
+      EVENTS_SERVICE_BROKER_ENV_FILE={{ events_service_broker_env_file }}
+      EVENTS_SERVICE_NOTIFY_ENV_FILE={{ events_service_notify_env_file }}
+      EVENTS_SERVICE_POSTGRES_NETWORK={{ events_service_postgres_network }}
+      EVENTS_SERVICE_PROXY_NETWORK={{ events_service_proxy_network }}
+    dest: "{{ events_service_compose_env_file }}"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  tags: [events_service]
