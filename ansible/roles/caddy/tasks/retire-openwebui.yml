@@ -1,0 +1,23 @@
+---
+- name: Find the retired development Open WebUI container including stopped instances
+  ansible.builtin.command:
+    cmd: >-
+      docker ps -aq --no-trunc
+      --filter label=com.docker.compose.project=infrastructure-dev-openwebui
+      --filter label=com.docker.compose.service=openwebui
+      --filter name=^/infrastructure-dev-openwebui-openwebui-1$
+  register: caddy_retired_openwebui
+  changed_when: false
+  check_mode: false
+
+- name: Remove only the stopped Open WebUI container and retain all volumes
+  ansible.builtin.command:
+    argv: [docker, rm, "{{ caddy_retired_openwebui.stdout }}"]
+  changed_when: true
+  when: caddy_retired_openwebui.stdout | length > 0
+
+- name: Retire the obsolete internal development Open WebUI route
+  ansible.builtin.file:
+    path: "{{ caddy_routes_directory }}/openwebui.caddy"
+    state: absent
+  register: caddy_retired_route

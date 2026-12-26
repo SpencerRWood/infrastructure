@@ -93,6 +93,19 @@ outcome, and verification result. Targets include tag and resolved commit SHA.
 Only `status=succeeded` **and** `verification_result=passed` attest to recovery.
 Invalid CLI syntax exits 2 before creating a result; use the documented inputs.
 
+## Beelink retirement and Events compatibility
+
+Full deployment preflight and manual rollback reject targets missing the
+managed Open WebUI retirement tasks, retaining the retired role or changing
+the pinned Events image. Review migration compatibility before changing that
+image in a full release. Direct deployment also checks the resolved release
+for the retirement tasks before handing it to the Beelink.
+
+The recorded v0.33.13 baseline enables Open WebUI and its Events image stops
+at migration 0005. The live database has advanced to 0006 and holds edit
+history. Preserve the database and the deployment record. A recovery release
+must pass full health checks to qualify as a future known-good target.
+
 ## Audit of existing recovery (2026-10-05)
 
 ### Deployment custody preflight (2026-10-18)

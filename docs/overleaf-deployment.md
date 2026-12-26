@@ -116,8 +116,9 @@ sudo /usr/local/sbin/verify-infrastructure-overleaf \
   --credentials /srv/infrastructure/secrets/runtime/clsi-verification.env
 ```
 
-Run this from the intended wood-reports execution environment with a protected
-credential input and allowlisted network access as well as on Beelink. It validates
+Run this on the Beelink with its protected credential input. The probe connects
+directly to edge Caddy at `192.168.1.21:443` for both public hostnames. Each
+URL retains its original Host header, TLS SNI and certificate checks. It validates
 the editor TLS route, anonymous compiler denial, authenticated health, a real
 LuaLaTeX compile with required font/table packages, authenticated PDF download
 from the same HTTPS origin and cleanup of its unique test project. The standard

@@ -2,8 +2,10 @@
 """Bounded infrastructure smoke test; report/PDF acceptance belongs to wood-reports."""
 import argparse
 import base64
+import http.client
 import json
 import os
+import socket
 import stat
 import sys
 import urllib.error
@@ -20,6 +22,21 @@ SOURCE = r"""\documentclass{article}
 \begin{tblr}{ll}Compiler & LuaLaTeX\\Status & Ready\end{tblr}
 \end{document}
 """
+
+
+class LocalCaddyConnection(http.client.HTTPSConnection):
+    """Connect to the Beelink while HTTPS retains the public Host, SNI and trust checks."""
+
+    def connect(self):
+        if self.host not in {'overleaf.woodhost.cloud', 'clsi.woodhost.cloud'} or self.port != 443:
+            raise ValueError('unexpected verification endpoint')
+        with socket.create_connection(('192.168.1.21', 443), self.timeout) as sock:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class LocalCaddyHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(LocalCaddyConnection, req)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -55,7 +72,7 @@ def read_bounded(response):
 
 def verify(values, *, opener=None):
     opener = opener or urllib.request.build_opener(
-        urllib.request.ProxyHandler({}), NoRedirect()
+        urllib.request.ProxyHandler({}), LocalCaddyHandler(), NoRedirect()
     )
     base = 'https://clsi.woodhost.cloud'
     auth = 'Basic ' + base64.b64encode(

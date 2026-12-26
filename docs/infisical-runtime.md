@@ -1,7 +1,7 @@
 # Infrastructure Dev runtime secrets
 
 `Infrastructure Dev` is a separate Infisical Secrets Management project with a
-`dev` environment and service paths `/dagster`, `/keycloak`, `/openwebui`, and
+`dev` environment and service paths `/dagster`, `/keycloak`, and
 `/portfolio-website`. `dev-deployer` uses Universal Auth, organization
 `no-access`, and the built-in project `Viewer` role. Viewer read access is
 intentionally project-wide within this deployment trust domain. The identity
@@ -37,7 +37,7 @@ the Infisical Compose definitions on subsequent deployments; they do not write
 the migrated values from local env files.
 
 `rollback-infrastructure-infisical-service SERVICE` accepts `dagster`,
-`keycloak`, `openwebui`, or `portfolio-website`. It validates the retained
+`keycloak`, or `portfolio-website`. It validates the retained
 Compose definition, disables only that service's Infisical boot unit, restores
 the previous Compose file, and recreates only its declared services with the
 retained legacy source. Rollback does not remove application state or Infisical

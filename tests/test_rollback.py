@@ -50,6 +50,10 @@ class RollbackTests(unittest.TestCase):
         self.git("config", "user.name", "Rollback test")
         self.git("remote", "add", "origin", f'https://github.com/{self.config["repository"]}.git')
         (self.root / "configuration").write_text("good\n")
+        for source in ("ansible/roles/caddy/tasks/retire-openwebui.yml", "environments/dev.yml"):
+            path = self.root / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text((ROOT / source).read_text())
         self.git("add", ".")
         self.git("commit", "-m", "good release")
         self.git("tag", "v1.0.0")
@@ -131,6 +135,24 @@ class RollbackTests(unittest.TestCase):
     def test_required_uses_identical_semantics(self):
         self.config["mode"] = "required"
         self.assertEqual("succeeded", self.invoke()["status"])
+
+    def test_legacy_target_is_blocked_before_checkout(self):
+        legacy = self.root / "ansible/roles/openwebui/tasks/main.yml"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("[]\n")
+        self.git("add", ".")
+        self.git("commit", "-m", "legacy role")
+        self.git("tag", "v1.0.2")
+        self.git("rm", "ansible/roles/openwebui/tasks/main.yml")
+        self.git("commit", "-m", "remove role")
+        self.git("tag", "v1.0.3")
+        self.failed = self.git("rev-parse", "HEAD")
+        self.state.update(current_release="v1.0.2", last_attempt_release="v1.0.3")
+        self.state_path.write_text(json.dumps(self.state))
+        client = rollback.Rollback(self.root, self.config, self.config["environment"], "v1.0.3", True)
+        with patch.object(client, "operation") as operation:
+            self.assertBlocked(client.run(), "incompatible_dev_rollback_target")
+            operation.assert_not_called()
 
     def test_no_known_good_target(self):
         self.assertBlocked(self.invoke(current_release=None), "no_known_good_target")

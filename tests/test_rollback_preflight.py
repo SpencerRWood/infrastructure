@@ -16,7 +16,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('preflight', ROOT / 'scripts/rollback-preflight.py')
 PREFLIGHT = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(PREFLIGHT)
+with patch.object(sys, 'path', [str(ROOT / 'scripts'), *sys.path]):
+    SPEC.loader.exec_module(PREFLIGHT)
 
 
 class RollbackCustodyTests(unittest.TestCase):
@@ -54,7 +55,8 @@ class RollbackCustodyTests(unittest.TestCase):
 
     def target(self, directory, independent=False, binding=True):
         root = Path(directory)
-        sources = ['ansible/roles/backups/defaults/main.yml', 'environments/dev.yml',
+        sources = ['ansible/roles/caddy/tasks/retire-openwebui.yml',
+                   'ansible/roles/backups/defaults/main.yml', 'environments/dev.yml',
                    'ansible/roles/recovery_verification/tasks/main.yml', 'recovery/ansible.cfg']
         for source in sources:
             path = root / source
@@ -91,6 +93,17 @@ class RollbackCustodyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = self.target(directory, independent=True, binding=False)
             self.assertEqual(len(PREFLIGHT.check(root, 'v0.1.0')), 40)
+
+    def test_events_image_change_blocks_before_apply(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.target(directory)
+            manifest = root / 'environments/dev.yml'
+            manifest.write_text(manifest.read_text().replace('events-service:v', 'events-service:v9'))
+            subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                            '-c', 'commit.gpgsign=false', 'commit', '-qam', 'changed Events pin'],
+                           cwd=root, check=True)
+            with self.assertRaisesRegex(ValueError, 'incompatible_dev_rollback_target'):
+                PREFLIGHT.check(root, 'v0.1.0')
 
     def test_missing_or_mutable_release_blocks(self):
         with tempfile.TemporaryDirectory() as directory:

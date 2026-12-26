@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the selected immutable rollback release's custody gate before apply."""
+"""Check retirement, Events compatibility and backup custody before apply."""
 
 import json
 import os
@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 import yaml
+from rollback import safe_dev_target
 
 
 def check(root, ref):
@@ -22,6 +23,8 @@ def check(root, ref):
     revision = git('rev-parse', '--verify', f'refs/tags/{ref}^{{commit}}').strip()
     subprocess.run(['git', 'merge-base', '--is-ancestor', revision, 'HEAD'],
                    cwd=root, check=True, capture_output=True, timeout=30)
+    if not safe_dev_target(git, revision, 'HEAD'):
+        raise ValueError('incompatible_dev_rollback_target')
     tasks = yaml.safe_load(git('show', f'{revision}:ansible/roles/recovery_verification/tasks/main.yml'))
     # Evaluate the selected release's actual assertion, including its own role
     # defaults and environment bindings. Never inject a newer custody exception.
@@ -59,10 +62,10 @@ def main():
     except (ValueError, KeyError, TypeError, IndexError, OSError, yaml.YAMLError,
             subprocess.SubprocessError):
         print(json.dumps({'status': 'blocked', 'release': ref,
-                          'reason': 'rollback_custody_preflight_failed'}))
+                          'reason': 'rollback_target_preflight_failed'}))
         return 1
     print(json.dumps({'status': 'passed', 'release': ref, 'revision': revision,
-                      'check': 'selected_release_backup_custody',
+                      'check': 'retirement_events_and_backup_custody',
                       'live_rollback': False}))
     return 0
 
