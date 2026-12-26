@@ -1,10 +1,22 @@
 # Edge Caddy owns public :80/:443.  It forwards dev hostnames to the isolated
 # infrastructure Caddy listener, preserving the original Host header for its
 # per-service route selection without sharing Docker networks.
-dev-dagster.woodhost.cloud, dev-openwebui.woodhost.cloud, dev-keycloak.woodhost.cloud, dev-infisical.woodhost.cloud, dev-portfolio-website.woodhost.cloud, dev-website-portfolio.woodhost.cloud, dev-rag-service.woodhost.cloud {
+dev-dagster.woodhost.cloud, dev-openwebui.woodhost.cloud, dev-keycloak.woodhost.cloud, dev-portfolio-website.woodhost.cloud, dev-website-portfolio.woodhost.cloud, dev-rag-service.woodhost.cloud {
 	import cloudflare_tls
 	import security_headers
 	import admin_ip_allowlist
+
+	encode zstd gzip
+	reverse_proxy 192.168.1.21:8080
+}
+
+dev-infisical.woodhost.cloud {
+	import cloudflare_tls
+	import security_headers
+
+	# Optionally allow the home WAN CIDR for full-tunnel clients using Cloudflare.
+	@blocked not client_ip 127.0.0.1/32 ::1/128 192.168.1.0/24 10.8.0.0/24 10.9.0.0/24 {$DEV_INFISICAL_HOME_WAN_CIDR}
+	respond @blocked "Forbidden" 403
 
 	encode zstd gzip
 	reverse_proxy 192.168.1.21:8080
