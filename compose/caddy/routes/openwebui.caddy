@@ -1,3 +1,0 @@
-http://dev-openwebui.woodhost.cloud:80 {
-	reverse_proxy openwebui:8080
-}

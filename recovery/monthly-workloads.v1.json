@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "capability_verified": false,
-  "required_services": ["dagster-webserver", "dagster-user-code", "openproject-reports", "openwebui", "keycloak", "infisical", "portfolio-website", "rag-service", "rag-service-code", "embedding-service", "events-broker", "events-notify", "recovery-verification", "automerge-repair", "overleaf", "clsi", "clsi-gateway"],
+  "required_services": ["dagster-webserver", "dagster-user-code", "openproject-reports", "keycloak", "infisical", "portfolio-website", "rag-service", "rag-service-code", "embedding-service", "events-broker", "events-notify", "recovery-verification", "automerge-repair", "overleaf", "clsi", "clsi-gateway"],
   "disabled_production_workers": ["dagster-daemon", "dagster-codex-usage"],
   "credential_scope": "drill-only",
   "network": "guest-internal-only",
