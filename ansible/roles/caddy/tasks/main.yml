@@ -56,6 +56,11 @@
   register: caddy_caddyfile
   tags: [caddy]
 
+- name: Retire Open WebUI from the development proxy
+  ansible.builtin.import_tasks: retire-openwebui.yml
+  when: infrastructure_environment == 'dev'
+  tags: [caddy]
+
 - name: Deploy canonical Caddy route fragments
   ansible.builtin.copy:
     src: "{{ role_path }}/../../../compose/caddy/routes/"
@@ -130,7 +135,7 @@
   changed_when: true
   when:
     - not ansible_check_mode
-    - caddy_caddyfile.changed or caddy_routes.changed
+    - caddy_caddyfile.changed or caddy_routes.changed or (caddy_retired_route | default({})) is changed
   tags: [caddy]
 
 - name: Validate edge Caddy configuration after edge-route changes
@@ -153,4 +158,20 @@
   when:
     - not ansible_check_mode
     - caddy_edge_routes.changed
+  tags: [caddy]
+
+- name: Verify both active development Caddy configurations exclude Open WebUI
+  ansible.builtin.command:
+    cmd: docker exec {{ item }} wget -qO- http://127.0.0.1:2019/config/
+  loop: ["{{ caddy_project_name }}-caddy-1", "{{ caddy_edge_container }}"]
+  register: caddy_live_config
+  changed_when: false
+  failed_when: >-
+    caddy_live_config.rc != 0 or
+    (caddy_live_config.stdout | from_json).apps.http.servers | length == 0 or
+    'openwebui' in caddy_live_config.stdout | lower
+  no_log: true
+  when:
+    - infrastructure_environment == 'dev'
+    - not ansible_check_mode
   tags: [caddy]

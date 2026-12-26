@@ -47,6 +47,10 @@ class WorkflowGovernanceTests(unittest.TestCase):
         for trigger in triggers.values():
             self.assertFalse(trigger['inputs']['deployment_approved']['default'])
         self.assertIn('release', triggers['workflow_dispatch']['inputs'])
+        self.assertIn('retirement-check', deploy['jobs']['deploy-dev']['needs'])
+        guard = deploy['jobs']['retirement-check']['steps'][0]
+        self.assertEqual(guard['env']['RELEASE'], '${{ needs.resolve-release.outputs.ref }}')
+        self.assertIn('retire-openwebui.yml?ref=$RELEASE', guard['run'])
         for job in deploy['jobs'].values():
             self.assertIn("github.ref == 'refs/heads/main'", job['if'])
             self.assertIn("github.event_name == 'workflow_dispatch'", job['if'])

@@ -62,7 +62,6 @@ services:
   postgres: true
   caddy: true
   dagster: true
-  openwebui: false
   keycloak: true
   infisical: true
   website_portfolio: true

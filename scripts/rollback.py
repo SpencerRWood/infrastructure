@@ -14,6 +14,22 @@ import tempfile
 import tomllib
 
 
+def safe_dev_target(git, revision, deployment):
+    """Require managed retirement and the same Events migrations as the deployment."""
+    files = git("ls-tree", "-r", "--name-only", revision, "ansible/roles/openwebui",
+                "ansible/roles/caddy/tasks/retire-openwebui.yml").splitlines()
+    if files != ["ansible/roles/caddy/tasks/retire-openwebui.yml"]:
+        return False
+    # The rollback runner uses system Python without a project virtualenv.
+    # Compare the complete pinned manifest line and reject missing or duplicate pins.
+    def events_pin(commit):
+        manifest = git("show", f"{commit}:environments/dev.yml")
+        return re.findall(r"^events_service_image_ref: (\S+@sha256:[a-f0-9]{64})$", manifest, re.M)
+
+    current = events_pin(deployment)
+    return len(current) == 1 and current == events_pin(revision)
+
+
 class Blocked(Exception):
     """A prerequisite is absent; no deployment is permitted."""
 
@@ -102,6 +118,8 @@ class Rollback:
                      self.result["failed_target"]["revision"])
         except subprocess.CalledProcessError:
             raise Blocked("known_good_target_not_previous") from None
+        if not safe_dev_target(self.git, candidate["revision"], self.result["failed_target"]["revision"]):
+            raise Blocked("incompatible_dev_rollback_target")
         self.result["previous_known_good_target"] = candidate
         prior = self.state.get("rollback_contract")
         if (isinstance(prior, dict) and isinstance(prior.get("failed_target"), dict)

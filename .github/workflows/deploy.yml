@@ -82,8 +82,23 @@ jobs:
     uses: SpencerRWood/workflows/.github/workflows/resolve-release.yml@v1
     with:
       ref: ${{ inputs.ref || inputs.release }}
-  deploy-dev:
+  retirement-check:
     needs: resolve-release
+    if: github.ref == 'refs/heads/main' && github.event_name ==
+      'workflow_dispatch' && inputs.deployment_approved == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a release with managed retirement before runner access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.resolve-release.outputs.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/contents/ansible/roles/caddy/tasks/retire-openwebui.yml?ref=$RELEASE" \
+            --jq '.type' | grep -Fx file
+  deploy-dev:
+    needs: [resolve-release, retirement-check]
     if: github.ref == 'refs/heads/main' && github.event_name ==
       'workflow_dispatch' && inputs.deployment_approved == true
     uses: SpencerRWood/workflows/.github/workflows/deploy-ansible.yml@9748b1cd6287d84d55c4277c93ca5dae01fb1787

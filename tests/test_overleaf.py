@@ -5,12 +5,13 @@ import io
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -70,6 +71,25 @@ class Opener:
 
 
 class VerificationTests(unittest.TestCase):
+    def test_local_caddy_keeps_tls_identity_and_certificate_checks(self):
+        for host in ('overleaf.woodhost.cloud', 'clsi.woodhost.cloud'):
+            connection = VERIFY.LocalCaddyConnection(host, timeout=10)
+            self.assertTrue(connection._context.check_hostname)
+            self.assertEqual(connection._context.verify_mode, ssl.CERT_REQUIRED)
+            sock = MagicMock()
+            with patch.object(VERIFY.socket, 'create_connection', return_value=sock) as dial, \
+                    patch.object(connection._context, 'wrap_socket') as tls:
+                connection.connect()
+            dial.assert_called_once_with(('192.168.1.21', 443), 10)
+            tls.assert_called_once_with(sock.__enter__.return_value, server_hostname=host)
+
+    def test_unexpected_destinations_fail_before_dialing(self):
+        with patch.object(VERIFY.socket, 'create_connection') as dial:
+            for host in ('other.example', 'clsi.woodhost.cloud:8443'):
+                with self.assertRaises(ValueError):
+                    VERIFY.LocalCaddyConnection(host).connect()
+            dial.assert_not_called()
+
     def test_success_authenticates_download_and_cleans_its_own_project(self):
         opener = Opener()
         result = VERIFY.verify({'CLSI_USERNAME': 'fixture', 'CLSI_PASSWORD': 'test'}, opener=opener)

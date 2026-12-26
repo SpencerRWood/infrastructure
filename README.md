@@ -48,7 +48,7 @@ terraform/            Future cloud-infrastructure ownership
 
 ## Environments and secrets
 
-`dev` enables the standalone PostgreSQL, Caddy, Dagster, Open WebUI, Keycloak,
+`dev` enables the standalone PostgreSQL, Caddy, Dagster, Keycloak,
 Infisical, and Website Portfolio components; `prod` explicitly disables every
 component and contains no host. Production services are opt-in through reviewed
 changes.
@@ -60,7 +60,7 @@ For runner bootstrap, the Beelink administrator keeps the same untracked dev
 input at `/home/spencerwood/.config/wood/infrastructure/dev.env`; Ansible copies
 it once to the dedicated runner account as mode `0600`.
 
-The RudderStack service is out of scope. Dagster, Open WebUI, Keycloak, Infisical, Synthetic
+The RudderStack service is out of scope. Dagster, Keycloak, Infisical, Synthetic
 Website Analytics, and Website Portfolio run on infrastructure-dev
 PostgreSQL. The shared
 wood-data-platform PostgreSQL remains online only for administrative databases
@@ -72,9 +72,8 @@ The reusable infrastructure Caddy runs on the Beelink LAN address at
 `192.168.1.21:8080` and `192.168.1.21:8443`, restricted by the host firewall to
 the trusted `192.168.1.0/24` LAN. It serves only HTTP `GET /healthz`; the
 reserved HTTPS binding has no route until a future reviewed TLS configuration.
-Dagster, Open WebUI, Keycloak, Infisical, and Website Portfolio are behind it.
+Dagster, Keycloak, Infisical, and Website Portfolio are behind it.
 Their development URLs are `https://dev-dagster.woodhost.cloud`,
-`https://dev-openwebui.woodhost.cloud`,
 `https://dev-keycloak.woodhost.cloud`, and
 `https://dev-infisical.woodhost.cloud`, and
 `https://dev-website-portfolio.woodhost.cloud`. Edge Caddy owns those normal
@@ -117,13 +116,12 @@ from an infrastructure-owned Beelink code location connected to this Dagster dae
 
 ## Remaining dev-service migration
 
-Open WebUI, Keycloak, and Infisical now run as infrastructure-owned dev
+Keycloak and Infisical now run as infrastructure-owned dev
 components on isolated PostgreSQL and proxy networks. Their legacy `chat` and
 `private` containers are stopped but retained with their source databases,
 Compose trees, named volumes, and protected logical backups for rollback.
-Keycloak's development hostname is `dev-keycloak.woodhost.cloud`. Open WebUI's
-first infrastructure deployment preserves an existing legacy signing key when
-available; otherwise it creates a protected replacement key.
+Keycloak's development hostname is `dev-keycloak.woodhost.cloud`.
+Open WebUI is retired. Its database, files, volumes and backups are retained.
 
 ## Validation
 
