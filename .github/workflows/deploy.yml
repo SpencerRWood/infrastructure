@@ -31,6 +31,11 @@ name: Deploy released infrastructure development configuration
         default: false
   workflow_dispatch:
     inputs:
+      recover_beelink:
+        description: Qualify v0.37.6 for the failed v0.37.5 Beelink rollout before full apply.
+        required: false
+        type: boolean
+        default: false
       deployment_approved:
         description: Confirm separate deployment or rollback authorization.
         required: true
@@ -69,8 +74,13 @@ jobs:
       - name: Reject conflicting component scopes
         env:
           EVENTS_ONLY: ${{ inputs.events_service_only }}
+          RECOVERY: ${{ inputs.recover_beelink }}
           WDS_ONLY: ${{ inputs.wood_design_system_only }}
         run: |
+          if [[ "$RECOVERY" == true && ( "$EVENTS_ONLY" == true || "$WDS_ONLY" == true ) ]]; then
+            echo 'Beelink recovery requires the full deployment scope.' >&2
+            exit 1
+          fi
           if [[ "$EVENTS_ONLY" == true && "$WDS_ONLY" == true ]]; then
             echo 'Select exactly one component scope.' >&2
             exit 1
@@ -117,7 +127,8 @@ jobs:
       runner: '["self-hosted", "linux", "x64", "beelink", "infrastructure"]'
       secrets_file: /home/github-runner-infrastructure/.secrets/dev.env
       validation_command: uv sync --group dev &&
-        ${{ inputs.events_service_only && 'true' || 'uv run python scripts/rollback-preflight.py' }}
+        ${{ inputs.events_service_only && 'true' || inputs.recover_beelink &&
+        'bash scripts/beelink-recovery.sh preflight' || 'uv run python scripts/rollback-preflight.py' }}
         && sudo -n /usr/local/sbin/github-runner-infrastructure-deploy
         "$GITHUB_WORKSPACE" validate
       check_command: ANSIBLE_CONFIG=ansible/ansible.cfg uv run
@@ -128,9 +139,10 @@ jobs:
         && 'check-events-service' || inputs.wood_design_system_only
         && 'check-wood-design-system' || 'check' }}
       health_check_command: bash scripts/health-check-dev.sh
-      privileged_deploy_command: sudo -n /usr/local/sbin/github-runner-infrastructure-deploy
-        "$GITHUB_WORKSPACE" ${{ inputs.events_service_only
-        && 'apply-events-service' || inputs.wood_design_system_only
+      privileged_deploy_command: >-
+        ${{ inputs.recover_beelink && 'bash scripts/beelink-recovery.sh' ||
+        'sudo -n /usr/local/sbin/github-runner-infrastructure-deploy "$GITHUB_WORKSPACE"' }}
+        ${{ inputs.events_service_only && 'apply-events-service' || inputs.wood_design_system_only
         && 'apply-wood-design-system' || 'apply' }}
       privileged_health_check_command: sudo -n /usr/local/sbin/github-runner-infrastructure-deploy
         "$GITHUB_WORKSPACE" ${{ inputs.events_service_only
@@ -140,7 +152,7 @@ jobs:
         ${{ inputs.events_service_only &&
         'sudo -n /usr/local/sbin/github-runner-infrastructure-deploy "$GITHUB_WORKSPACE"
         rollback-events-service "$PREVIOUS_REF"'
-        || '' }}
+        || inputs.recover_beelink && 'bash scripts/beelink-recovery.sh rollback' || '' }}
       deployment_state_file: >-
         /var/lib/github-actions-deployments/github-runner-infrastructure/${{
         inputs.events_service_only && 'events-service-dev.json' || 'infrastructure-dev.json' }}

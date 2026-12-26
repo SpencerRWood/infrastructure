@@ -1,4 +1,7 @@
 ---
+- name: Load the opt-in Beelink qualification play
+  import_playbook: qualify-beelink.yml
+
 - name: Deploy development infrastructure
   import_playbook: deploy.yml
   vars:

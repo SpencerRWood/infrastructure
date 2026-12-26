@@ -126,12 +126,7 @@
   tags: [overleaf]
 
 - name: Install independent Overleaf and CLSI runtime verification
-  ansible.builtin.copy:
-    src: "{{ role_path }}/../../../scripts/verify-overleaf.py"
-    dest: /usr/local/sbin/verify-infrastructure-overleaf
-    owner: root
-    group: root
-    mode: '0755'
+  ansible.builtin.import_tasks: install-verifier.yml
   tags: [overleaf]
 
 - name: Validate Overleaf Compose before building or starting services

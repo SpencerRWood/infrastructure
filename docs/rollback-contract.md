@@ -93,6 +93,30 @@ outcome, and verification result. Targets include tag and resolved commit SHA.
 Only `status=succeeded` **and** `verification_result=passed` attest to recovery.
 Invalid CLI syntax exits 2 before creating a result; use the documented inputs.
 
+## Recovery for the interrupted v0.37.5 deployment
+
+The protected dev state records v0.33.13 and failed deployment and rollback
+in run 51974005393. Only for this incident, an approved full manual dispatch
+on main can select `recover_beelink`. Leave both component scopes off. The
+published main release must retain v0.37.6's application inputs. The recovery
+hook checks both the incident and the immutable v0.37.6 commit, including the
+standard Events, Open WebUI and backup custody preflight, before apply.
+
+The pinned runner first verifies the live Events image, aligns the Compose
+inputs with those healthy writers, installs the local TLS probe, and retires
+the stopped container and route. The complete health suite must pass before
+the ordinary deployment play starts. A failure during qualification stops the
+rollout and requires incident review. Preserve both the Events database and
+all retained Open WebUI data. Never edit the protected deployment record.
+
+Only a baseline qualified in this same run and attempt can be reapplied on
+failure. The recovery hook checks out v0.37.6, checks it, applies it and requires
+full health. The pinned workflow retains its original previous selection in
+`rollback_release`. Use the recovery step's revision and health evidence to
+identify the actual restoration. Confirm the full job, recorded release, health
+and protected service routes before closing the incident. A changed incident
+record closes this option. Use normal deployment preflight thereafter.
+
 ## Beelink retirement and Events compatibility
 
 Full deployment preflight and manual rollback reject targets missing the
