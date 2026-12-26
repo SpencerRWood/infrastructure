@@ -32,9 +32,15 @@ The `github_runner` role copies it into the runner account's private `.secrets`
 directory; production hosts do not receive this runner role.
 
 The dev Postgres instance is independent from the shared wood-data-platform
-cluster. It owns the Dagster, Open WebUI, Keycloak, Infisical, and
+cluster. It owns the Dagster, Keycloak, Infisical, and
 `synthetic_website_data` workloads; the legacy source remains online for
 rollback until its separately approved decommission release.
+
+Open WebUI is retired from the dev service selection, runtime resolver metadata,
+proxy routes, application-file backups, and health checks. Its database and
+primary application data are retained. Shared PostgreSQL recovery backups may
+still contain the retired database. Retain historical recovery sets and
+dedicated Open WebUI backup archives under their existing retention rules.
 
 `portfolio_website` also runs on this Postgres instance. The infrastructure-owned
 Website Portfolio container uses the private PostgreSQL Docker network; existing

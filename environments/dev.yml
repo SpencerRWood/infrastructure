@@ -62,7 +62,7 @@ services:
   postgres: true
   caddy: true
   dagster: true
-  openwebui: true
+  openwebui: false
   keycloak: true
   infisical: true
   website_portfolio: true
@@ -113,17 +113,6 @@ infrastructure_infisical_runtime_services:
     static_env_file: /srv/infrastructure/secrets/static/keycloak.env
     compose_services: [keycloak]
     source: compose/keycloak/compose.infisical.yml
-  openwebui:
-    environment: dev
-    path: /openwebui
-    output: /srv/infrastructure/secrets/runtime/openwebui.env
-    required_keys: [DATABASE_URL, WEBUI_SECRET_KEY]
-    compose_file: /srv/infrastructure/compose/openwebui/compose.yml
-    compose_env_file: /srv/infrastructure/secrets/dev/openwebui-compose.env
-    legacy_env_file: /srv/infrastructure/secrets/dev/openwebui.env
-    static_env_file: /srv/infrastructure/secrets/static/openwebui.env
-    compose_services: [openwebui]
-    source: compose/openwebui/compose.infisical.yml
   portfolio-website:
     environment: dev
     path: /portfolio-website
@@ -177,7 +166,6 @@ backups_configuration:
     - infrastructure-dev-dagster-dagster-user-code-1
     - infrastructure-dev-dagster-dagster-codex-usage-1
     - infrastructure-dev-dagster-openproject-reports-code-1
-    - infrastructure-dev-openwebui-openwebui-1
     - infrastructure-dev-keycloak-keycloak-1
     - infrastructure-dev-infisical-infisical-1
     - infrastructure-dev-website-portfolio-website-portfolio-1
@@ -196,9 +184,6 @@ backups_configuration:
       paths:
         - /srv/infrastructure/state/dagster/local
         - /srv/infrastructure/state/dagster/codex-usage
-    - id: openwebui-files
-      paths:
-        - /srv/infrastructure/state/openwebui/data
     - id: rag-documents
       paths:
         - /srv/infrastructure/state/rag-service/documents

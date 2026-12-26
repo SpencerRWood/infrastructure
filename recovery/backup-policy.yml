@@ -18,7 +18,6 @@ required_sources:
   - events_service
   - architecture_docs
   - dagster-state
-  - openwebui-files
   - rag-documents
   - overleaf-files
   - infisical-recovery-keys
