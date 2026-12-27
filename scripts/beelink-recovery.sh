@@ -12,19 +12,21 @@ cd "$GITHUB_WORKSPACE"
 check_incident() {
   jq -e '
     .deployment_target == "infrastructure-dev" and .current_release == "v0.33.13" and
-    .last_attempt_release == "v0.37.7" and .last_attempt_state == "failure" and
-    .last_attempt_commit_sha == "23e1e7e99e307e38de6421fdf73f44b9c99c1aa6" and
-    .rollback_state == "failure" and (.run_id | tostring) == "52006056320" and
+    .last_attempt_release == "v0.37.9" and .last_attempt_state == "failure" and
+    .last_attempt_commit_sha == "4cc911d54686ac65934ad97572bdb338418a57f6" and
+    .rollback_state == "success" and (.run_id | tostring) == "52125218852" and
     (.run_attempt | tostring) == "1"
   ' "$state" >/dev/null
   test "$(git rev-parse "refs/tags/$baseline^{commit}")" = "$revision"
   test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
   git diff --exit-code --quiet HEAD --
   test -z "$(git ls-files --others --exclude-standard -- ansible environments compose scripts)"
-  # Keep the reviewed consumer selection and every runtime input identical on fallback.
-  git diff --exit-code --quiet "$revision" HEAD -- . \
-    ':!.github/workflows/deploy.yml' \
-    ':!scripts/beelink-recovery.sh' ':!tests/test_beelink_recovery.py' ':!docs/rollback-contract.md'
+  # The only runtime difference from the verified fallback is the combined probe budget.
+  provider=compose/recovery-verification/compose.yml
+  git show "$revision:$provider" | sed 's/^      timeout: 15s$/      timeout: 45s/' | cmp - "$provider"
+  git diff --exit-code --quiet "$revision" HEAD -- . ":!$provider" \
+    ':!.github/workflows/deploy.yml' ':!scripts/beelink-recovery.sh' ':!docs/rollback-contract.md' \
+    ':!tests/test_beelink_recovery.py' ':!tests/test_recovery_runtime.py'
 }
 
 case "${1:?operation required}" in

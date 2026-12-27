@@ -32,7 +32,7 @@ name: Deploy released infrastructure development configuration
   workflow_dispatch:
     inputs:
       recover_beelink:
-        description: Qualify v0.37.8 for the failed v0.37.7 Beelink rollout before full apply.
+        description: Qualify v0.37.8 for the failed v0.37.9 Beelink rollout before full apply.
         required: false
         type: boolean
         default: false
