@@ -22,8 +22,9 @@ class BeelinkRecoveryTests(unittest.TestCase):
         self.calls = self.root / 'calls'
         self.state = self.root / 'incident.json'
         self.incident = dict(deployment_target='infrastructure-dev', current_release='v0.33.13',
-                             last_attempt_release='v0.37.5', last_attempt_state='failure',
-                             rollback_state='failure', run_id='51974005393')
+                             last_attempt_release='v0.37.7', last_attempt_state='failure',
+                             last_attempt_commit_sha='23e1e7e99e307e38de6421fdf73f44b9c99c1aa6',
+                             rollback_state='failure', run_id='52006056320', run_attempt='1')
         self.state.write_text(json.dumps(self.incident))
         self.environment = dict(os.environ, GITHUB_WORKSPACE=str(self.root), GITHUB_SHA='candidate',
                                 GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', PREVIOUS_REF='v0.33.13')
@@ -60,7 +61,7 @@ sudo() {
 
     def test_exact_incident_and_custody_are_required(self):
         self.assertEqual(self.execute('preflight'), 0)
-        self.assertEqual(self.calls.read_text(), 'preflight v0.37.6\n')
+        self.assertEqual(self.calls.read_text(), 'preflight v0.37.8\n')
         self.assertNotEqual(self.execute('preflight', CUSTODY='1'), 0)
         self.assertNotEqual(self.execute('preflight', PREVIOUS_REF='v0.33.12'), 0)
         self.assertNotEqual(self.execute('preflight', DRIFT='1'), 0)
