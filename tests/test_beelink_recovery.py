@@ -20,11 +20,14 @@ class BeelinkRecoveryTests(unittest.TestCase):
         self.root = Path(workspace.name)
         (self.root / '.git').mkdir()
         self.calls = self.root / 'calls'
+        self.provider = self.root / 'compose/recovery-verification/compose.yml'
+        self.provider.parent.mkdir(parents=True)
+        self.provider.write_text('      timeout: 45s\n')
         self.state = self.root / 'incident.json'
         self.incident = dict(deployment_target='infrastructure-dev', current_release='v0.33.13',
-                             last_attempt_release='v0.37.7', last_attempt_state='failure',
-                             last_attempt_commit_sha='23e1e7e99e307e38de6421fdf73f44b9c99c1aa6',
-                             rollback_state='failure', run_id='52006056320', run_attempt='1')
+                             last_attempt_release='v0.37.9', last_attempt_state='failure',
+                             last_attempt_commit_sha='4cc911d54686ac65934ad97572bdb338418a57f6',
+                             rollback_state='success', run_id='52125218852', run_attempt='1')
         self.state.write_text(json.dumps(self.incident))
         self.environment = dict(os.environ, GITHUB_WORKSPACE=str(self.root), GITHUB_SHA='candidate',
                                 GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', PREVIOUS_REF='v0.33.13')
@@ -40,6 +43,7 @@ git() {
   case "$1 $2" in
     'rev-parse HEAD') echo "$GITHUB_SHA" ;;
     'rev-parse '*) echo "$revision" ;;
+    'show '*) printf '      timeout: 15s\\n' ;;
     'checkout '*) echo "$3" >> calls ;;
     'diff '*) return "${DRIFT:-0}" ;;
     'ls-files '*) return 0 ;;
@@ -70,6 +74,13 @@ sudo() {
                 self.state.write_text(json.dumps(self.incident | {key: 'changed'}))
                 self.assertNotEqual(self.execute('apply'), 0)
         self.assertNotIn('apply', self.calls.read_text())
+
+    def test_only_the_reviewed_health_timeout_delta_is_allowed(self):
+        for value in ('      timeout: 90s\n', '      timeout: 45s\n      retries: 1\n'):
+            with self.subTest(value=value):
+                self.provider.write_text(value)
+                self.assertNotEqual(self.execute('apply'), 0)
+        self.assertFalse(self.calls.exists())
 
     def test_incomplete_qualification_never_applies_an_unsafe_rollback(self):
         self.assertNotEqual(self.execute('apply', FAIL='apply'), 0)

@@ -93,13 +93,17 @@ outcome, and verification result. Targets include tag and resolved commit SHA.
 Only `status=succeeded` **and** `verification_result=passed` attest to recovery.
 Invalid CLI syntax exits 2 before creating a result; use the documented inputs.
 
-## Recovery after the v0.37.7 consumer verification failure
+## Recovery after the v0.37.9 provider health timeout
 
-Run 52006056320, attempt 1, failed the reviewed consumer export check
-during both apply and fallback. The runner still records v0.33.13. The approved
-full manual dispatch on main can select `recover_beelink` only for that failed
-revision and incident. Leave both component scopes off. The hook verifies the
-v0.37.8 tag and commit, Events pin, managed retirement and backup custody.
+In run 52125218852, attempt 1, the provider's two sequential probes exceeded
+their shared 15-second limit. The hook reapplied v0.37.8 and verified full health.
+The runner still records v0.33.13. Only this failed revision, run and attempt
+with a successful fallback can select `recover_beelink` on an approved full
+manual dispatch from main. Leave both component scopes off.
+
+The hook pins v0.37.8 by tag and commit. It allows only the combined probe timeout
+to change from 15 to 45 seconds in the managed runtime. Both probes must still
+pass. The usual Events, retirement and backup custody checks remain mandatory.
 
 Before dispatch, follow the [attended checkout procedure](recovery-verification-runtime.md).
 Under the operation lock, retain the original checkout and configuration,
